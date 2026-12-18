@@ -16,6 +16,8 @@ import java.util.concurrent.Executors
 interface StreamingInferenceProvider : AutoCloseable {
     val isLoaded: Boolean
 
+    fun loadSavedModel(onLoaded: (String) -> Unit, onError: (String) -> Unit): Boolean
+
     fun loadModel(file: File, onLoaded: (String) -> Unit, onError: (String) -> Unit)
 
     fun importModel(uri: Uri, onLoaded: (String) -> Unit, onError: (String) -> Unit)
@@ -41,7 +43,7 @@ class MediaPipeInferenceProvider(context: Context) : StreamingInferenceProvider 
     override val isLoaded: Boolean
         get() = inference != null
 
-    fun loadSavedModel(onLoaded: (String) -> Unit, onError: (String) -> Unit): Boolean {
+    override fun loadSavedModel(onLoaded: (String) -> Unit, onError: (String) -> Unit): Boolean {
         val savedFileName = preferences.getString(MODEL_FILE_KEY, null)
         if (savedFileName != null && savedFileName in MODEL_FILE_NAMES) {
             val savedFile = File(modelDirectory, savedFileName)
