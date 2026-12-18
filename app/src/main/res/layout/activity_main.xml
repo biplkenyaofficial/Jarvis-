@@ -41,6 +41,21 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/modelButton"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginEnd="8dp"
+            android:minWidth="0dp"
+            android:text="Load Model"
+            android:textAllCaps="false"
+            android:textColor="#A6EAF4"
+            android:textSize="12sp"
+            app:cornerRadius="21dp"
+            app:strokeColor="#285267"
+            app:strokeWidth="1dp" />
+
         <FrameLayout
             android:id="@+id/reactorOrb"
             android:layout_width="68dp"

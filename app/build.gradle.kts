@@ -13,6 +13,9 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
         buildConfigField(
             "String",
             "LIBRARY_UPDATE_URL",
@@ -37,4 +40,5 @@ android {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("com.google.mediapipe:tasks-genai:0.10.24")
 }
