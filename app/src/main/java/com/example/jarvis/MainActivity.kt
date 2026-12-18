@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var cameraManager: CameraManager
     private lateinit var knowledgeBase: KnowledgeBase
     private lateinit var jarvisEngine: JarvisEngine
+    private lateinit var inferenceProvider: StreamingInferenceProvider
     private lateinit var voiceStudioPanel: LinearLayout
     private lateinit var voiceStudioButton: MaterialButton
     private lateinit var voicePicker: Spinner
@@ -81,6 +82,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val overlayCommandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             intent?.getStringExtra(EXTRA_COMMAND)?.takeIf(String::isNotBlank)?.let(::routeCommand)
+        }
+    }
+
+    private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            statusText.text = "LOCAL MODEL • IMPORTING"
+            findViewById<MaterialButton>(R.id.modelButton).isEnabled = false
+            inferenceProvider.importModel(
+                uri,
+                onLoaded = { modelName ->
+                    mainHandler.post {
+                        statusText.text = "LOCAL MODEL • READY"
+                        findViewById<MaterialButton>(R.id.modelButton).apply {
+                            text = "Change Model"
+                            isEnabled = true
+                        }
+                        reply("Loaded $modelName. Offline chat is ready.")
+                    }
+                },
+                onError = { message ->
+                    mainHandler.post {
+                        val modelIsLoaded = inferenceProvider.isLoaded
+                        statusText.text =
+                            if (modelIsLoaded) "LOCAL MODEL • READY" else "INTENT ONLY • READY"
+                        findViewById<MaterialButton>(R.id.modelButton).apply {
+                            text = if (modelIsLoaded) "Change Model" else "Load Model"
+                            isEnabled = true
+                        }
+                        val fallback = if (modelIsLoaded) {
+                            "The existing local model is still available."
+                        } else {
+                            "Intent-only mode is still available."
+                        }
+                        reply("I couldn't load that model: $message $fallback")
+                    }
+                }
+            )
         }
     }
 
@@ -135,6 +173,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         knowledgeBase = KnowledgeBase(this)
         jarvisEngine = JarvisEngine(knowledgeBase::findAnswer)
+        inferenceProvider = MediaPipeInferenceProvider(this)
         setupVoiceStudio()
         textToSpeech = TextToSpeech(this, this)
         ObjectAnimator.ofFloat(findViewById(R.id.reactorOrb), "alpha", 1f, 0.65f).apply {
@@ -173,6 +212,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         overlayReceiverRegistered = true
 
         findViewById<MaterialButton>(R.id.sendButton).setOnClickListener { sendTypedCommand() }
+        findViewById<MaterialButton>(R.id.modelButton).setOnClickListener {
+            modelPicker.launch(arrayOf("application/octet-stream", "*/*"))
+        }
         findViewById<MaterialButton>(R.id.micButton).setOnClickListener { requestVoiceInput() }
         findViewById<MaterialButton>(R.id.timeButton).setOnClickListener { routeCommand("time") }
         findViewById<MaterialButton>(R.id.flashlightButton).setOnClickListener { routeCommand("flashlight") }
@@ -191,6 +233,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else {
                 false
             }
+        }
+        if (!inferenceProvider.loadSavedModel(
+                onLoaded = {
+                    mainHandler.post {
+                        statusText.text = "LOCAL MODEL • READY"
+                        findViewById<MaterialButton>(R.id.modelButton).text = "Change Model"
+                    }
+                },
+                onError = {
+                    mainHandler.post { statusText.text = "INTENT ONLY • READY" }
+                }
+            )
+        ) {
+            statusText.text = "INTENT ONLY • READY"
+        } else {
+            statusText.text = "LOCAL MODEL • LOADING"
         }
     }
 
@@ -424,8 +482,64 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             normalized.contains("email") || normalized.contains("mail") -> launchEmail()
             normalized.contains("drop my needle") || normalized == "drop needle" -> resumeMediaPlayback()
             normalized.contains("update library") || normalized.contains("sync") -> syncLibrary()
-            else -> reply(jarvisEngine.respond(command))
+            else -> askAssistant(command)
         }
+    }
+
+    private fun askAssistant(command: String) {
+        if (!inferenceProvider.isLoaded) {
+            reply(jarvisEngine.respond(command))
+            return
+        }
+        statusText.text = "LOCAL MODEL • THINKING"
+        val responseView = addMessage("JARVIS", "")
+        val history = jarvisEngine.recentTurns().takeLast(3).joinToString("\n") { turn ->
+            "User: ${turn.userMessage.take(180)}\nAssistant: ${turn.assistantMessage.take(180)}"
+        }.takeLast(MAX_CONTEXT_HISTORY_CHARS)
+        val prompt = buildString {
+            append("You are JARVIS, a concise and helpful offline assistant.\n")
+            if (history.isNotEmpty()) append("Recent conversation:\n$history\n")
+            append("User: ${command.take(600)}\nAssistant:")
+        }
+
+        inferenceProvider.generateResponse(
+            prompt = prompt,
+            onToken = { token ->
+                mainHandler.post {
+                    responseView.append(token)
+                    chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+                }
+            },
+            onComplete = { response ->
+                mainHandler.post {
+                    statusText.text = "LOCAL MODEL • READY"
+                    val finalResponse = response.trim()
+                    val responseToSpeak = if (finalResponse.isNotEmpty()) {
+                        jarvisEngine.rememberResponse(command, finalResponse)
+                        finalResponse
+                    } else {
+                        jarvisEngine.respond(command)
+                    }
+                    if (responseView.text.isEmpty()) responseView.text = responseToSpeak
+                    if (initializedTts) {
+                        textToSpeech?.speak(
+                            responseToSpeak,
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "jarvis-${System.nanoTime()}"
+                        )
+                    }
+                }
+            },
+            onError = { message ->
+                mainHandler.post {
+                    statusText.text = "INTENT ONLY • READY"
+                    responseView.text =
+                        "Local inference failed: $message Using offline conversation memory."
+                    reply(jarvisEngine.respond(command))
+                }
+            }
+        )
     }
 
     private fun changeMediaMute(mute: Boolean) {
@@ -634,7 +748,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun addMessage(speaker: String, message: String) {
+    private fun addMessage(speaker: String, message: String): TextView {
         val label = TextView(this).apply {
             text = speaker
             textSize = 10f
@@ -662,6 +776,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         chatLog.addView(row)
         chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        return content
     }
 
     override fun onDestroy() {
@@ -669,6 +784,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         speechRecognizer?.destroy()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
+        inferenceProvider.close()
         knowledgeBase.close()
         worker.shutdown()
         super.onDestroy()
@@ -684,6 +800,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val MIN_TTS_SCALE = 0.5f
         private const val DEFAULT_TTS_SCALE = 1f
         private const val MAX_TTS_PROGRESS = 150
+        private const val MAX_CONTEXT_HISTORY_CHARS = 420
     }
 }
 

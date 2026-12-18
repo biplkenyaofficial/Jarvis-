@@ -34,13 +34,30 @@ class JarvisEngine(
             else -> answerLookup(question)
         }
 
-        turns.addLast(Turn(question, response, topic))
-        while (turns.size > maxTurns) turns.removeFirst()
+        rememberTurn(question, response, topic)
         return response
     }
 
     @Synchronized
     fun recentTurns(): List<Turn> = turns.toList()
+
+    @Synchronized
+    fun rememberResponse(userMessage: String, assistantMessage: String) {
+        val question = userMessage.trim()
+        val response = assistantMessage.trim()
+        if (question.isEmpty() || response.isEmpty()) return
+
+        val topic = turns.lastOrNull()
+            ?.takeIf { isContextualFollowUp(question) }
+            ?.topic
+            ?: extractTopic(question)
+        rememberTurn(question, response, topic)
+    }
+
+    private fun rememberTurn(question: String, response: String, topic: String) {
+        turns.addLast(Turn(question, response, topic))
+        while (turns.size > maxTurns) turns.removeFirst()
+    }
 
     private fun recallRecentConversation(): String {
         if (turns.isEmpty()) return "We haven't had a conversation yet."
