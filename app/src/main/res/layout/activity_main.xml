@@ -57,6 +57,106 @@
         </FrameLayout>
     </LinearLayout>
 
+    <com.google.android.material.switchmaterial.SwitchMaterial
+        android:id="@+id/assistantToggle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:checked="false"
+        android:text="Floating Golden Orb &amp; Hands-Free Wake Word"
+        android:textColor="#E4F6FA"
+        android:textSize="14sp"
+        app:thumbTint="#FBBF24"
+        app:trackTint="#805F18" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/voiceStudioButton"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="2dp"
+        android:gravity="start|center_vertical"
+        android:text="VOICE OPTIONS STUDIO"
+        android:textAllCaps="false"
+        android:textColor="#FBBF24"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/voiceStudioPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#101D2A"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="INSTALLED OFFLINE ENGLISH VOICES"
+            android:textColor="#84A9B8"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/voicePicker"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:contentDescription="Installed offline English text-to-speech voice" />
+
+        <TextView
+            android:id="@+id/pitchValue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:text="Pitch: 1.00×"
+            android:textColor="#E4F6FA"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/pitchSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="Voice pitch"
+            android:max="150"
+            android:progress="50"
+            android:progressTint="#FBBF24"
+            android:thumbTint="#F59E0B" />
+
+        <TextView
+            android:id="@+id/rateValue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="Speech rate: 1.00×"
+            android:textColor="#E4F6FA"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/rateSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="Voice speech rate"
+            android:max="150"
+            android:progress="50"
+            android:progressTint="#FBBF24"
+            android:thumbTint="#F59E0B" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/testVoiceButton"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="end"
+            android:text="Test Voice"
+            android:textAllCaps="false"
+            android:textColor="#FBBF24"
+            app:cornerRadius="20dp"
+            app:strokeColor="#805F18"
+            app:strokeWidth="1dp" />
+    </LinearLayout>
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

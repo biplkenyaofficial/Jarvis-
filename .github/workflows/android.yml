@@ -3,6 +3,8 @@ name: Android debug APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +23,11 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+
+      - name: Verify Java 17 runtime
+        run: |
+          java -version
+          java -version 2>&1 | grep -Eq 'version "17([.]|")'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
